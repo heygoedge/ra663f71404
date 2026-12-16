@@ -1,0 +1,33 @@
+{
+  "mode": "holographic",
+  "title": "Jasmine",
+  "subtitle": "Legendary",
+  "technique": "Heelside",
+  "tagline": "GOLDEN HOUR • JAPAN ALPS",
+  "edition": "No.001",
+  "collection": "ALPINE COLLECTION",
+  "description": "Jasmine carves a deep heelside turn through golden-hour snow in the Japanese Alps. Original full-color ukiyo-e and colored sumi-e anime artwork in a gold holographic frame.",
+  "font": "/System/Library/Fonts/Supplemental/Georgia.ttf",
+  "parameters": {
+    "subjectScale": 1.25,
+    "subjectDepth": 0.4,
+    "backgroundDepth": -0.25,
+    "foil": 1.0,
+    "particles": 1.0,
+    "glow": 0.85
+  },
+  "safeArea": {
+    "scale": 1.12,
+    "offset": [
+      -0.06,
+      -0.085
+    ]
+  },
+  "assets": {
+    "subject": "./assets/subject.png",
+    "background": "./assets/background.png",
+    "text": "./assets/text.png",
+    "lineart": "./assets/lineart.png",
+    "model": "./assets/card.glb"
+  }
+}

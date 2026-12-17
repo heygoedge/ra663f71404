@@ -104,13 +104,17 @@ function onOrient(e){if(e.beta==null||e.gamma==null)return;let b=e.beta,g=e.gamm
  if(!gyroOn||dragging)return;
  const base=flipped?Math.PI:0;const db=THREE.MathUtils.clamp(b-gyroBase.b,-35,35),dg=THREE.MathUtils.clamp(g-gyroBase.g,-35,35);
  targetY=THREE.MathUtils.clamp(base+(flipped?-1:1)*dg*.022,base-.65,base+.65);targetX=THREE.MathUtils.clamp(db*.014,-.43,.43);}
-function setGyro(v){gyroOn=v;const btn=$('gyro');if(btn){btn.setAttribute('aria-pressed',String(v));btn.textContent=v?'GYRO ON':'GYRO';}if(v){setAuto(false);gyroBase=gyroLast;}}
+function setGyro(v){gyroOn=v;const btn=$('gyro');if(btn){btn.setAttribute('aria-pressed',String(v));btn.textContent=v?'GYRO ON':'GYRO';}if(v){setAuto(false);gyroBase=gyroLast;gyroStatus('');}}
 function listenGyro(){if(gyroListening)return;gyroListening=true;window.addEventListener('deviceorientation',onOrient);}
-async function askGyro(){try{if(typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('gyro').textContent='NO GYRO';return;}}listenGyro();gyroUserOff=false;if(gyroLast)setGyro(true);else setTimeout(()=>{if(!gyroLast)$('gyro').textContent='NO GYRO';},1500);}catch(err){$('gyro').textContent='NO GYRO';}}
+function gyroStatus(t){const el=$('gyro-status');if(el){el.textContent=t;el.hidden=!t;}}
+async function askGyro(){try{if(typeof DeviceOrientationEvent.requestPermission==='function'){gyroStatus('REQUESTING MOTION ACCESS…');const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('gyro').textContent='NO GYRO';gyroStatus('Motion access denied. Open this link in Safari and tap GYRO again.');return;}}
+ listenGyro();gyroUserOff=false;if(gyroLast){setGyro(true);gyroStatus('');}else{gyroStatus('Waiting for motion data…');setTimeout(()=>{if(!gyroLast){$('gyro').textContent='NO GYRO';gyroStatus('No motion data from this browser. Try Safari.');}else gyroStatus('');},2000);}}
+ catch(err){$('gyro').textContent='NO GYRO';gyroStatus('Gyro error: '+(err&&err.message||err)+'. Open in Safari and tap GYRO.');}}
 function setupGyro(){const touch=matchMedia('(pointer: coarse)').matches;const btn=$('gyro');if(!touch||typeof DeviceOrientationEvent==='undefined'){if(btn)btn.hidden=true;return;}
  listenGyro();
  btn.onclick=()=>{if(gyroOn){gyroUserOff=true;setGyro(false);}else askGyro();};
- if(typeof DeviceOrientationEvent.requestPermission==='function'){const once=()=>{stage.removeEventListener('pointerup',once);if(!gyroOn&&!gyroUserOff)askGyro();};stage.addEventListener('pointerup',once);}}
+ if(typeof DeviceOrientationEvent.requestPermission==='function'){gyroStatus('TAP THE CARD OR GYRO TO ENABLE TILT');
+  const once=()=>{stage.removeEventListener('click',once);stage.removeEventListener('touchend',once);if(!gyroOn&&!gyroUserOff)askGyro();};stage.addEventListener('click',once);stage.addEventListener('touchend',once);}}
 function setupControls(){
  for(const [id,name,label] of [['foil','uFoil','foil-value'],['scale','uScale','scale-value'],['depth','uDepth','depth-value'],['bg-depth','uBgDepth','bg-depth-value']]){const input=$(id);input.value=uniforms[name].value;const update=()=>{uniforms[name].value=Number(input.value);$(label).value=id==='foil'?Math.round(input.value*100)+'%':Number(input.value).toFixed(2);};input.addEventListener('input',update);update();}
  stage.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragging=true;setAuto(false);last={x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);stage.focus({preventScroll:true});});

@@ -87,13 +87,30 @@ async function init(){
  const gltf=await new GLTFLoader().loadAsync(config.assets.model);root=new THREE.Group();root.add(gltf.scene);scene.add(root);
  gltf.scene.traverse(ob=>{if(!ob.isMesh)return;const role=ob.material?.name;if(role==='web_front'){ob.material=frontMat;face=ob;}else if(role==='web_back')ob.material=backMat;else if(role==='web_gold')ob.material=goldMat;else if(role==='web_text')ob.visible=false;else ob.material=edgeMat;});
  if(!face)throw Error('The Blender model is missing the web_front material.');
- setupControls();new ResizeObserver(resize).observe(stage);resize();loading.remove();
+ setupControls();setupGyro();new ResizeObserver(resize).observe(stage);resize();loading.remove();
  window.__holo={ready:true,config,renderer,root,uniforms,reset,modelSource:config.assets.model};renderer.setAnimationLoop(animate);
 }
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||!renderer)return;const aspect=w/h;const halfH=5.65/targetZoom;camera.left=-halfH*aspect;camera.right=halfH*aspect;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();renderer.setSize(w,h);composer.setSize(w,h);}
 function setAuto(value){auto=value;$('auto').setAttribute('aria-pressed',String(auto));$('auto').textContent=auto?'PAUSE':'AUTO';}
-function reset(){targetX=.025;targetY=-.13;targetZoom=1;flipped=false;setAuto(false);$('flip').textContent='FLIP';$('view-label').textContent='FRONT';resize();}
+function reset(){gyroBase=gyroLast;targetX=.025;targetY=-.13;targetZoom=1;flipped=false;setAuto(false);$('flip').textContent='FLIP';$('view-label').textContent='FRONT';resize();}
 function flip(){flipped=!flipped;setAuto(false);targetY=flipped?Math.PI:0;targetX=0;$('flip').textContent=flipped?'FRONT':'FLIP';$('view-label').textContent=flipped?'BACK':'FRONT';}
+
+let gyroOn=false,gyroBase=null,gyroLast=null;
+function screenAngle(){return (screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);}
+let gyroUserOff=false,gyroListening=false;
+function onOrient(e){if(e.beta==null||e.gamma==null)return;let b=e.beta,g=e.gamma;const a=((screenAngle()%360)+360)%360;if(a===90){[b,g]=[-g,b];}else if(a===270){[b,g]=[g,-b];}else if(a===180){b=-b;g=-g;}
+ const first=!gyroLast;gyroLast={b,g};if(!gyroBase)gyroBase={b,g};
+ if(first&&!gyroOn&&!gyroUserOff)setGyro(true);
+ if(!gyroOn||dragging)return;
+ const base=flipped?Math.PI:0;const db=THREE.MathUtils.clamp(b-gyroBase.b,-35,35),dg=THREE.MathUtils.clamp(g-gyroBase.g,-35,35);
+ targetY=THREE.MathUtils.clamp(base+(flipped?-1:1)*dg*.022,base-.65,base+.65);targetX=THREE.MathUtils.clamp(db*.014,-.43,.43);}
+function setGyro(v){gyroOn=v;const btn=$('gyro');if(btn){btn.setAttribute('aria-pressed',String(v));btn.textContent=v?'GYRO ON':'GYRO';}if(v){setAuto(false);gyroBase=gyroLast;}}
+function listenGyro(){if(gyroListening)return;gyroListening=true;window.addEventListener('deviceorientation',onOrient);}
+async function askGyro(){try{if(typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('gyro').textContent='NO GYRO';return;}}listenGyro();gyroUserOff=false;if(gyroLast)setGyro(true);else setTimeout(()=>{if(!gyroLast)$('gyro').textContent='NO GYRO';},1500);}catch(err){$('gyro').textContent='NO GYRO';}}
+function setupGyro(){const touch=matchMedia('(pointer: coarse)').matches;const btn=$('gyro');if(!touch||typeof DeviceOrientationEvent==='undefined'){if(btn)btn.hidden=true;return;}
+ listenGyro();
+ btn.onclick=()=>{if(gyroOn){gyroUserOff=true;setGyro(false);}else askGyro();};
+ if(typeof DeviceOrientationEvent.requestPermission==='function'){const once=()=>{stage.removeEventListener('pointerup',once);if(!gyroOn&&!gyroUserOff)askGyro();};stage.addEventListener('pointerup',once);}}
 function setupControls(){
  for(const [id,name,label] of [['foil','uFoil','foil-value'],['scale','uScale','scale-value'],['depth','uDepth','depth-value'],['bg-depth','uBgDepth','bg-depth-value']]){const input=$(id);input.value=uniforms[name].value;const update=()=>{uniforms[name].value=Number(input.value);$(label).value=id==='foil'?Math.round(input.value*100)+'%':Number(input.value).toFixed(2);};input.addEventListener('input',update);update();}
  stage.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragging=true;setAuto(false);last={x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);stage.focus({preventScroll:true});});
@@ -101,7 +118,7 @@ function setupControls(){
  const up=()=>{dragging=false;};stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);stage.addEventListener('lostpointercapture',up);
  stage.addEventListener('wheel',e=>{e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom-e.deltaY*.001,.82,1.18);resize();},{passive:false});
  stage.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','f','F','r','R'].includes(e.key)){e.preventDefault();setAuto(false);}const base=flipped?Math.PI:0;if(e.key==='ArrowLeft')targetY-=.07;if(e.key==='ArrowRight')targetY+=.07;if(e.key==='ArrowUp')targetX-=.06;if(e.key==='ArrowDown')targetX+=.06;if(e.key.toLowerCase()==='f')flip();if(e.key.toLowerCase()==='r')reset();const currentBase=flipped?Math.PI:0;targetY=THREE.MathUtils.clamp(targetY,currentBase-.65,currentBase+.65);targetX=THREE.MathUtils.clamp(targetX,-.43,.43);});
- $('auto').onclick=()=>{if(flipped)flip();setAuto(!auto);};$('flip').onclick=flip;$('reset').onclick=reset;
+ $('auto').onclick=()=>{if(flipped)flip();if(gyroOn)setGyro(false);setAuto(!auto);};$('flip').onclick=flip;$('reset').onclick=reset;
  $('save').onclick=()=>{try{composer.render();const a=document.createElement('a');a.download=(config.title||'card')+'-holographic.png';a.href=renderer.domElement.toDataURL('image/png');a.click();}catch(e){$('save').textContent='RETRY';}};
 }
 function animate(now){const dt=Math.min((now-lastTime)/1000,.1)||0;lastTime=now;if(!document.hidden)elapsed+=dt;if(auto){targetY=Math.sin(elapsed*.65)*.38;targetX=Math.sin(elapsed*.85)*.12;}
